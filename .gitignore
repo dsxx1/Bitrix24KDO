@@ -1,0 +1,33 @@
+# Секреты — НИКОГДА не коммитим
+.env
+
+# Рабочий файл с реальными ПДн сотрудников (в репо только *.example.xlsx)
+шаблон_сотрудники.xlsx
+
+# Логи и артефакты прогонов
+log_*.txt
+diagnostic_*.txt
+*.html
+form_dump_*.html
+
+# Скриншоты отладки
+debug_form_*.png
+error_*.png
+diagnostic_*.png
+explore*.png
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Playwright
+.playwright/
+
+# OS / IDE
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
