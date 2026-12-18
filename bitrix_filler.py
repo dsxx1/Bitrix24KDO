@@ -103,9 +103,21 @@ def read_excel(filepath: str) -> list:
     if not rows:
         wb.close()
         return []
-    headers = [str(h).strip().lower().replace("\xa0", " ") if h is not None else "" for h in rows[0]]
+
+    def norm(h):
+        return str(h).strip().lower().replace("\xa0", " ") if h is not None else ""
+
+    # Заголовки могут быть не в первой строке (сверху бывают пустые строки или
+    # строка группировки). Ищем строку, в которой есть колонка "id".
+    header_idx = 0
+    for idx, row in enumerate(rows):
+        if any(norm(h) == "id" for h in row):
+            header_idx = idx
+            break
+
+    headers = [norm(h) for h in rows[header_idx]]
     records = []
-    for row in rows[1:]:
+    for row in rows[header_idx + 1:]:
         if all(v is None for v in row):
             continue
         rec = {}
@@ -163,11 +175,6 @@ def login(page, base_url: str, login_: str, password: str):
         log(f"[INFO] ✅ Авторизован успешно: {page.url}")
     except Exception as e:
         log(f"[ERROR] Ошибка авторизации: {e}")
-        try:
-            page.screenshot(path="error_login.png")
-            log("[ERROR] Скриншот: error_login.png")
-        except Exception:
-            pass
         sys.exit(1)
 
 
@@ -313,10 +320,6 @@ def fill_user(page, base_url: str, user_id: str, fields: dict, dry_run: bool):
     for attempt in range(1, 4):  # до 3 попыток клика
         if not click_edit_btn():
             log(f"[USER {user_id}] [ERROR] Кнопка ИЗМЕНИТЬ не найдена (попытка {attempt})")
-            try:
-                page.screenshot(path=f"error_no_btn_{user_id}.png")
-            except Exception:
-                pass
             return
         log(f"[USER {user_id}] ✅ ИЗМЕНИТЬ нажата (попытка {attempt}), жду форму...")
         form_fr = get_legal_form_frame(page, timeout=12)
@@ -327,10 +330,6 @@ def fill_user(page, base_url: str, user_id: str, fields: dict, dry_run: bool):
 
     if not form_fr:
         log(f"[USER {user_id}] [ERROR] iframe формы (sign.legal.form) не найден за 3 попытки — пропуск")
-        try:
-            page.screenshot(path=f"error_no_form_{user_id}.png")
-        except Exception:
-            pass
         return
 
     filled = []
@@ -339,11 +338,6 @@ def fill_user(page, base_url: str, user_id: str, fields: dict, dry_run: bool):
     # Включаем режим правки (после этого появляются input[name=...])
     if not enter_edit_mode(form_fr, timeout=15):
         log(f"[USER {user_id}] [ERROR] Не удалось включить режим правки формы.")
-        try:
-            Path(f"form_dump_{user_id}.html").write_text(form_fr.content(), encoding="utf-8")
-            page.screenshot(path=f"debug_form_{user_id}.png")
-        except Exception:
-            pass
         return
     log(f"[USER {user_id}] ✅ Режим правки включён.")
 
@@ -363,16 +357,7 @@ def fill_user(page, base_url: str, user_id: str, fields: dict, dry_run: bool):
             skipped.append(f"{col_name} → {data_cid} (поле не открылось)")
 
     if not filled:
-        try:
-            Path(f"form_dump_{user_id}.html").write_text(form_fr.content(), encoding="utf-8")
-            log(f"[USER {user_id}] Ни одно поле не открылось — HTML сохранён: form_dump_{user_id}.html")
-        except Exception:
-            pass
-
-    try:
-        page.screenshot(path=f"debug_form_{user_id}.png")
-    except Exception:
-        pass
+        log(f"[USER {user_id}] [ERROR] Ни одно поле не открылось для заполнения.")
 
     # ── Шаг 5: Сохранение ────────────────────────────────────────────────
     if not dry_run and filled:
@@ -401,10 +386,6 @@ def fill_user(page, base_url: str, user_id: str, fields: dict, dry_run: bool):
 
         if not saved:
             log(f"[USER {user_id}] [ERROR] Кнопка СОХРАНИТЬ не найдена")
-            try:
-                page.screenshot(path=f"error_no_save_{user_id}.png")
-            except Exception:
-                pass
     elif dry_run:
         log(f"[USER {user_id}] [DRY-RUN] Заполнено бы: {filled}")
     else:
@@ -483,10 +464,6 @@ def main():
             except Exception as e:
                 log(f"[USER {user_id}] [CRITICAL ERROR] {e}")
                 err_count += 1
-                try:
-                    page.screenshot(path=f"error_critical_{user_id}.png")
-                except Exception:
-                    pass
 
             if i < len(records):
                 time.sleep(args.delay)
